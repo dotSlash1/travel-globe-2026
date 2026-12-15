@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>2026 年度旅行足迹 · 3D 发光星际地球仪</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-deep: #02050d;
+    --glass: rgba(8, 15, 30, 0.62);
+    --glass-strong: rgba(7, 13, 27, 0.84);
+    --border: rgba(120, 210, 255, 0.18);
+    --border-gold: rgba(246, 206, 128, 0.34);
+    --gold: #f6ce80;
+    --cyan: #5ce1ff;
+    --rose: #ff77aa;
+    --text-main: #eef5ff;
+    --text-dim: rgba(214, 232, 255, 0.66);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 46% 48%, #0a1833 0%, #040917 52%, #010308 100%);
+    color: var(--text-main);
+    font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #canvas-container {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+  }
+  #labels-layer {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden;
+  }
+  .city-label {
+    position: absolute; top: 0; left: 0;
+    transform: translate(-50%, -100%);
+    pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 9px 3px 6px;
+    border-radius: 999px;
+    background: rgba(6, 13, 28, 0.72);
+    border: 1px solid rgba(110, 220, 255, 0.38);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(92, 225, 255, 0.22);
+    color: #eef7ff; font-size: 11.5px; font-weight: 500; letter-spacing: 0.03em;
+    white-space: nowrap;
+    transition: opacity 0.22s ease, border-color 0.22s ease, transform 0.12s ease;
+    will-change: transform, opacity;
+  }
+  .city-label:hover {
+    border-color: var(--gold);
+    background: rgba(14, 24, 48, 0.92);
+    z-index: 30;
+  }
+  .city-label .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+    flex-shrink: 0;
+  }
+  .city-label.love-mode {
+    border-color: rgba(255, 130, 178, 0.58);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 119, 170, 0.32);
+  }
+  .city-label.love-mode .dot {
+    background: var(--rose);
+    box-shadow: 0 0 10px var(--rose);
+  }
+  .city-label .idx {
+    font-size: 10px; color: var(--gold); font-weight: 600; opacity: 0.9;
+  }
+  .city-label.active-stop {
+    border-color: var(--gold);
+    box-shadow: 0 0 20px rgba(246, 206, 128, 0.48);
+    background: rgba(22, 32, 58, 0.92);
+  }
+
+  /* Top HUD */
+  .top-bar {
+    position: fixed; top: 14px; left: 16px; right: 16px; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .top-left, .top-right {
+    display: flex; align-items: center; gap: 10px; pointer-events: auto;
+    flex-wrap: wrap;
+  }
+  .brand-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; border-radius: 14px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
+  }
+  .brand-orb {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, #5ce1ff 45%, #1278ff 100%);
+    box-shadow: 0 0 12px #5ce1ff;
+  }
+  .brand-title {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 14.5px; font-weight: 600; letter-spacing: 0.06em;
+    background: linear-gradient(90deg, #ffffff 0%, #c8eeff 52%, #f6ce80 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .brand-sub {
+    font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 0.16em;
+    color: var(--text-dim); margin-top: 1px;
+  }
+
+  .mode-tabs {
+    display: flex; align-items: center; padding: 3px;
+    border-radius: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .mode-tab {
+    border: none; background: transparent; color: rgba(226, 240, 255, 0.82);
+    padding: 7px 13px; border-radius: 9px; cursor: pointer;
+    font-size: 12.5px; font-weight: 500; letter-spacing: 0.03em;
+    transition: all 0.25s ease;
+  }
+  .mode-tab:hover { color: #fff; }
+  .mode-tab.active {
+    color: #071224;
+    background: linear-gradient(135deg, #f8da98 0%, #6ce5ff 100%);
+    font-weight: 600;
+    box-shadow: 0 2px 14px rgba(108, 229, 255, 0.35);
+  }
+  .mode-tab.active.love-tab {
+    color: #fff;
+    background: linear-gradient(135deg, #ff6fa8 0%, #f6b779 100%);
+    box-shadow: 0 2px 16px rgba(255, 111, 168, 0.42);
+  }
+
+  .hud-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 13px; border-radius: 11px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    color: var(--text-main); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.22s ease;
+  }
+  .hud-btn:hover {
+    border-color: rgba(246, 206, 128, 0.55);
+    background: rgba(16, 28, 54, 0.82);
+    transform: translateY(-1px);
+  }
+  .hud-btn.active {
+    border-color: var(--gold);
+    background: rgba(246, 206, 128, 0.16);
+    color: #ffe9b8;
+    box-shadow: 0 0 16px rgba(246, 206, 128, 0.22);
+  }
+  .hud-btn.gold-cta {
+    border-color: var(--border-gold);
+    background: linear-gradient(135deg, rgba(246, 206, 128, 0.2), rgba(92, 225, 255, 0.14));
+    color: #fff3d2;
+  }
+
+  /* Left Floating Telemetry Card (compact, never blocks center globe) */
+  .telemetry-card {
+    position: fixed; left: 16px; bottom: 20px; z-index: 18;
+    width: 248px;
+    padding: 13px 15px; border-radius: 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .telemetry-eyebrow {
+    font-family: 'Cinzel', serif; font-size: 9.5px; letter-spacing: 0.18em;
+    color: var(--cyan); text-transform: uppercase; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .telemetry-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .stat-box {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px; padding: 7px 6px; text-align: center;
+  }
+  .stat-val {
+    font-size: 15px; font-weight: 600; color: #fff;
+    background: linear-gradient(180deg, #ffffff 0%, #f6ce80 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    line-height: 1.2;
+  }
+  .stat-label {
+    font-size: 10px; color: var(--text-dim); margin-top: 3px;
+  }
+  .love-distance-box {
+    display: none;
+  }
+  .love-distance-pair {
+    font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 600;
+    color: #ffdbe9; display: flex; align-items: center; gap: 6px;
+  }
+  .love-km {
+    font-size: 22px; font-weight: 700; margin: 4px 0 3px;
+    background: linear-gradient(90deg, #ff8bb8, #ffd599);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .love-meta {
+    font-size: 11px; color: var(--text-dim); line-height: 1.5;
+  }
+
+  /* Right Collapsible Glass Control Drawer */
+  .side-panel {
+    position: fixed; top: 68px; right: 16px; bottom: 20px; z-index: 19;
+    width: 286px;
+    display: flex; flex-direction: column;
+    border-radius: 16px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 14px 42px rgba(0, 0, 0, 0.48);
+    overflow: hidden;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+  }
+  .side-panel.collapsed {
+    transform: translateX(316px); opacity: 0; pointer-events: none;
+  }
+  .panel-header {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: #f5f9ff;
+  }
+  .preset-row {
+    display: flex; gap: 6px; padding: 10px 12px 4px;
+  }
+  .preset-chip {
+    flex: 1; padding: 5px 6px; border-radius: 8px;
+    border: 1px solid rgba(120, 210, 255, 0.2);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-dim); font-size: 11px; cursor: pointer;
+    transition: all 0.2s ease; text-align: center;
+  }
+  .preset-chip:hover { color: #fff; border-color: var(--cyan); }
+  .preset-chip.active {
+    color: #fff6dc; border-color: var(--gold);
+    background: rgba(246, 206, 128, 0.16);
+  }
+  .panel-body {
+    flex: 1; overflow-y: auto; padding: 10px 12px 14px;
+    scrollbar-width: thin; scrollbar-color: rgba(120, 210, 255, 0.28) transparent;
+  }
+  .panel-body::-webkit-scrollbar { width: 5px; }
+  .panel-body::-webkit-scrollbar-thumb {
+    background: rgba(120, 210, 255, 0.28); border-radius: 4px;
+  }
+
+  .form-card {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px; padding: 10px; margin-bottom: 11px;
+  }
+  .field-label {
+    display: block; font-size: 10.5px; color: var(--text-dim);
+    margin-bottom: 4px; letter-spacing: 0.04em;
+  }
+  .field-row {
+    display: flex; gap: 6px; margin-bottom: 7px;
+  }
+  .glass-input, .glass-select {
+    width: 100%; padding: 7px 9px; border-radius: 8px;
+    background: rgba(5, 11, 24, 0.85);
+    border: 1px solid rgba(120, 210, 255, 0.22);
+    color: #eef5ff; font-size: 12px; outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .glass-input:focus, .glass-select:focus {
+    border-color: var(--gold);
+  }
+  .glass-select option {
+    background: #0a1428; color: #eef5ff;
+  }
+  .primary-btn {
+    width: 100%; padding: 8px 10px; border-radius: 9px; border: none;
+    background: linear-gradient(135deg, #f6ce80 0%, #6ce5ff 100%);
+    color: #061224; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: transform 0.16s ease, box-shadow 0.2s ease;
+    box-shadow: 0 4px 16px rgba(92, 225, 255, 0.24);
+  }
+  .primary-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(246, 206, 128, 0.36); }
+  .primary-btn.love-btn {
+    background: linear-gradient(135deg, #ff70a6 0%, #f6bc7c 100%);
+    color: #fff;
+    box-shadow: 0 4px 18px rgba(255, 112, 166, 0.35);
+  }
+
+  .stop-list {
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .stop-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 9px; border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: pointer; transition: all 0.2s ease;
+  }
+  .stop-item:hover {
+    background: rgba(92, 225, 255, 0.09);
+    border-color: rgba(92, 225, 255, 0.35);
+  }
+  .stop-item.active {
+    background: rgba(246, 206, 128, 0.12);
+    border-color: rgba(246, 206, 128, 0.5);
+  }
+  .stop-num {
+    width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(246, 206, 128, 0.16);
+    border: 1px solid rgba(246, 206, 128, 0.45);
+    color: var(--gold); font-size: 10.5px; font-weight: 600; margin-top: 1px;
+  }
+  .stop-info { flex: 1; min-width: 0; }
+  .stop-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .stop-name { font-size: 12.5px; font-weight: 600; color: #f5f9ff; }
+  .stop-date { font-size: 10.5px; color: var(--cyan); opacity: 0.88; }
+  .stop-note {
+    font-size: 11px; color: var(--text-dim); margin-top: 2px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .stop-del {
+    border: none; background: transparent; color: rgba(255, 255, 255, 0.38);
+    font-size: 14px; line-height: 1; padding: 2px 4px; cursor: pointer;
+    border-radius: 5px; transition: color 0.18s ease, background 0.18s ease;
+  }
+  .stop-del:hover { color: #ff7a98; background: rgba(255, 100, 140, 0.14); }
+
+  /* Bottom Cinematic Subtitle Banner */
+  .bottom-caption {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 14; pointer-events: none; text-align: center;
+    max-width: min(500px, calc(100vw - 560px));
+    transition: opacity 0.4s ease;
+  }
+  .caption-main {
+    font-family: 'Noto Serif SC', 'Cinzel', serif;
+    font-size: 15px; font-weight: 600; letter-spacing: 0.14em;
+    color: rgba(255, 245, 224, 0.92);
+    text-shadow: 0 0 18px rgba(246, 206, 128, 0.42), 0 2px 10px rgba(0, 0, 0, 0.7);
+  }
+  .caption-sub {
+    font-size: 11.5px; color: rgba(190, 228, 255, 0.76);
+    margin-top: 4px; letter-spacing: 0.08em;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Clean Mode */
+  body.clean-mode .top-bar,
+  body.clean-mode .telemetry-card,
+  body.clean-mode .side-panel {
+    opacity: 0; pointer-events: none; transform: translateY(-10px);
+  }
+  .exit-clean-pill {
+    position: fixed; top: 14px; right: 16px; z-index: 30;
+    padding: 7px 13px; border-radius: 999px;
+    background: rgba(8, 16, 34, 0.55);
+    border: 1px solid rgba(246, 206, 128, 0.35);
+    color: rgba(255, 240, 205, 0.85); font-size: 11.5px;
+    cursor: pointer; backdrop-filter: blur(10px);
+    opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+  }
+  body.clean-mode .exit-clean-pill {
+    opacity: 0.72; pointer-events: auto;
+  }
+  body.clean-mode .exit-clean-pill:hover { opacity: 1; }
+
+  /* Poster Preview Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(2, 6, 16, 0.78);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: rgba(10, 18, 36, 0.94);
+    border: 1px solid rgba(246, 206, 128, 0.36);
+    border-radius: 18px; padding: 16px; max-width: 420px; width: 100%;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+    text-align: center;
+  }
+  .modal-card img {
+    width: 100%; max-height: 64vh; object-fit: contain;
+    border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12);
+    margin: 10px 0 12px;
+  }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions .hud-btn { white-space: nowrap; flex-shrink: 0; }
+
+  /* Toast */
+  .toast {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    z-index: 50; padding: 8px 16px; border-radius: 999px;
+    background: rgba(10, 22, 46, 0.88);
+    border: 1px solid rgba(246, 206, 128, 0.45);
+    color: #fff6de; font-size: 12.5px; letter-spacing: 0.04em;
+    backdrop-filter: blur(12px); opacity: 0; pointer-events: none;
+    transition: all 0.28s ease;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 980px) {
+    .bottom-caption { display: none; }
+    .telemetry-card { width: 224px; bottom: 12px; left: 12px; }
+    .side-panel { width: 264px; right: 12px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="top-left">
+      <div class="brand-pill">
+        <div class="brand-orb"></div>
+        <div>
+          <div class="brand-title">2026 星际旅行地球仪</div>
+          <div class="brand-sub">ORBITAL FLIGHT LOG</div>
+        </div>
+      </div>
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" id="tab-travel" data-mode="travel">✈ 年度旅行足迹</button>
+        <button class="mode-tab" id="tab-love" data-mode="love">❤ 异地双城航线</button>
+      </div>
+    </div>
+    <div class="top-right">
+      <button class="hud-btn" id="btn-tour">▶ 漫游航线</button>
+      <button class="hud-btn gold-cta" id="btn-poster">✦ 导出海报</button>
+      <button class="hud-btn active" id="btn-spin">⟳ 自转</button>
+      <button class="hud-btn" id="btn-panel">☰ 面板</button>
+      <button class="hud-btn" id="btn-clean" title="快捷键 H">纯净</button>
+    </div>
+  </header>
+
+  <button class="exit-clean-pill" id="btn-exit-clean">退出纯净模式 (H)</button>
+
+  <!-- Left Bottom Telemetry Summary -->
+  <section class="telemetry-card" id="telemetry-card">
+    <div id="travel-telemetry">
+      <div class="telemetry-eyebrow">
+        <span>2026 FLIGHT REPORT</span>
+        <span id="telemetry-badge" style="color: var(--gold);">ACTIVE</span>
+      </div>
+      <div class="telemetry-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-cities">8</div>
+          <div class="stat-label">点亮城市</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-km">49.8k</div>
+          <div class="stat-label">飞行公里</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-loops">1.24</div>
+          <div class="stat-label">绕地球圈</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="love-distance-box" id="love-telemetry">
+      <div class="telemetry-eyebrow" style="color: var(--rose);">
+        <span>LONG DISTANCE ARC</span>
+        <span>♥ 双向奔赴</span>
+      </div>
+      <div class="love-distance-pair" id="love-pair-label">上海 ↔ 巴黎</div>
+      <div class="love-km" id="love-km-val">9,274 km</div>
+      <div class="love-meta" id="love-meta-text">直飞约 11.5 小时 · 跨越山海去见你</div>
+    </div>
+  </section>
+
+  <!-- Center Bottom Subtitle -->
+  <div class="bottom-caption" id="bottom-caption">
+    <div class="caption-main" id="caption-main">2026 · 世界很大，我们终会抵达</div>
+    <div class="caption-sub" id="caption-sub">拖拽旋转星球 · 点击城市光标飞跃回忆</div>
+  </div>
+
+  <!-- Right Control Sidebar -->
+  <aside class="side-panel" id="side-panel">
+    <div class="panel-header">
+      <span class="panel-title" id="panel-title">✈ 我的 2026 航线清单</span>
+      <span style="font-size: 11px; color: var(--text-dim);" id="panel-sub-count">8 站</span>
+    </div>
+
+    <!-- Travel Mode Content -->
+    <div id="travel-panel-wrap" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="preset-row">
+        <button class="preset-chip active" data-preset="global">环球梦</button>
+        <button class="preset-chip" data-preset="china">中国山河</button>
+        <button class="preset-chip" data-preset="eurasia">欧亚浪漫</button>
+      </div>
+      <div class="panel-body">
+        <div class="form-card">
+          <label class="field-label">添加新到达城市（内置 58 座热门城市）</label>
+          <div class="field-row">
+            <select class="glass-select" id="select-city" style="flex:1.4;"></select>
+            <input class="glass-input" id="input-date" type="text" value="2026.10" placeholder="时间" style="flex:0.8;" />
+          </div>
+          <div class="field-row">
+            <input class="glass-input" id="input-note" type="text" placeholder="写一句旅行记忆（如：在海边看日落）" maxlength="32" />
+          </div>
+          <button class="primary-btn" id="btn-add-city">＋ 点亮并连接航线</button>
+        </div>
+
+        <div class="stop-list" id="stop-list"></div>
+      </div>
+    </div>
+
+    <!-- Long Distance Love Mode Content -->
+    <div id="love-panel-wrap" style="display:none; flex-direction:column; flex:1; min-height:0;">
+      <div class="panel-body">
+        <div class="form-card">
+          <label class="field-label">我的所在城市 (City A)</label>
+          <div class="field-row">
+            <select class="glass-select" id="select-love-a"></select>
+          </div>
+          <label class="field-label">TA 的所在城市 (City B)</label>
+          <div class="field-row">
+            <select class="glass-select" id="select-love-b"></select>
+          </div>
+          <label class="field-label">专属昵称 / 航线宣言</label>
+          <div class="field-row">
+            <input class="glass-input" id="input-love-quote" type="text" value="跨越山海去见你 · 2026" maxlength="28" />
+          </div>
+          <button class="primary-btn love-btn" id="btn-love-pulse">♥ 发射心动星光束</button>
+        </div>
+
+        <div class="form-card" style="font-size: 11.5px; color: var(--text-dim); line-height: 1.65;">
+          <div style="color:#ffd8e8; font-weight:600; margin-bottom:4px;">✦ 浪漫小贴士</div>
+          切换任意两座城市，地球仪会自动测算真实球面大圆距离，点亮玫瑰金双生星轨与云端爱心，点击上方「导出海报」即可生成专属异地恋纪念卡片。
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Poster Modal -->
+  <div class="modal-backdrop" id="poster-modal">
+    <div class="modal-card">
+      <div style="font-family:'Noto Serif SC',serif; font-size:15px; font-weight:600; color:#ffe9bc;">
+        ✦ 2026 专属星际航线海报已生成
+      </div>
+      <img id="poster-preview" alt="2026 年度航线海报" />
+      <div class="modal-actions">
+        <button class="primary-btn" id="btn-download-poster">↓ 保存高清 PNG</button>
+        <button class="hud-btn" id="btn-close-modal" style="justify-content:center; padding: 8px 18px;">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// =========================================================================
+// 1. BUILT-IN GLOBAL CITY DATABASE (58 Cities)
+// =========================================================================
+const CITIES = [
+  { id: 'shanghai', name: '上海', en: 'Shanghai', region: '中国', lat: 31.23, lng: 121.47 },
+  { id: 'beijing', name: '北京', en: 'Beijing', region: '中国', lat: 39.90, lng: 116.41 },
+  { id: 'guangzhou', name: '广州', en: 'Guangzhou', region: '中国', lat: 23.13, lng: 113.26 },
+  { id: 'shenzhen', name: '深圳', en: 'Shenzhen', region: '中国', lat: 22.54, lng: 114.06 },
+  { id: 'chengdu', name: '成都', en: 'Chengdu', region: '中国', lat: 30.57, lng: 104.07 },
+  { id: 'chongqing', name: '重庆', en: 'Chongqing', region: '中国', lat: 29.56, lng: 106.55 },
+  { id: 'hangzhou', name: '杭州', en: 'Hangzhou', region: '中国', lat: 30.27, lng: 120.15 },
+  { id: 'xian', name: '西安', en: 'Xi\'an', region: '中国', lat: 34.34, lng: 108.94 },
+  { id: 'xiamen', name: '厦门', en: 'Xiamen', region: '中国', lat: 24.48, lng: 118.09 },
+  { id: 'sanya', name: '三亚', en: 'Sanya', region: '中国', lat: 18.25, lng: 109.51 },
+  { id: 'harbin', name: '哈尔滨', en: 'Harbin', region: '中国', lat: 45.80, lng: 126.53 },
+  { id: 'lhasa', name: '拉萨', en: 'Lhasa', region: '中国', lat: 29.65, lng: 91.17 },
+  { id: 'urumqi', name: '乌鲁木齐', en: 'Urumqi', region: '中国', lat: 43.83, lng: 87.62 },
+  { id: 'dali', name: '大理', en: 'Dali', region: '中国', lat: 25.60, lng: 100.27 },
+  { id: 'lijiang', name: '丽江', en: 'Lijiang', region: '中国', lat: 26.87, lng: 100.23 },
+  { id: 'guilin', name: '桂林', en: 'Guilin', region: '中国', lat: 25.27, lng: 110.29 },
+  { id: 'qingdao', name: '青岛', en: 'Qingdao', region: '中国', lat: 36.07, lng: 120.38 },
+  { id: 'wuhan', name: '武汉', en: 'Wuhan', region: '中国', lat: 30.59, lng: 114.31 },
+  { id: 'nanjing', name: '南京', en: 'Nanjing', region: '中国', lat: 32.06, lng: 118.80 },
+  { id: 'changsha', name: '长沙', en: 'Changsha', region: '中国', lat: 28.23, lng: 112.94 },
+  { id: 'hongkong', name: '香港', en: 'Hong Kong', region: '中国香港', lat: 22.32, lng: 114.17 },
+  { id: 'taipei', name: '台北', en: 'Taipei', region: '中国台湾', lat: 25.03, lng: 121.57 },
+  { id: 'tokyo', name: '东京', en: 'Tokyo', region: '日本', lat: 35.68, lng: 139.69 },
+  { id: 'osaka', name: '大阪', en: 'Osaka', region: '日本', lat: 34.69, lng: 135.50 },
+  { id: 'sapporo', name: '札幌', en: 'Sapporo', region: '日本', lat: 43.06, lng: 141.35 },
+  { id: 'seoul', name: '首尔', en: 'Seoul', region: '韩国', lat: 37.57, lng: 126.98 },
+  { id: 'jeju', name: '济州岛', en: 'Jeju', region: '韩国', lat: 33.50, lng: 126.53 },
+  { id: 'singapore', name: '新加坡', en: 'Singapore', region: '新加坡', lat: 1.35, lng: 103.82 },
+  { id: 'bangkok', name: '曼谷', en: 'Bangkok', region: '泰国', lat: 13.76, lng: 100.50 },
+  { id: 'chiangmai', name: '清迈', en: 'Chiang Mai', region: '泰国', lat: 18.79, lng: 98.99 },
+  { id: 'bali', name: '巴厘岛', en: 'Bali', region: '印度尼西亚', lat: -8.41, lng: 115.19 },
+  { id: 'kualalumpur', name: '吉隆坡', en: 'Kuala Lumpur', region: '马来西亚', lat: 3.14, lng: 101.69 },
+  { id: 'dubai', name: '迪拜', en: 'Dubai', region: '阿联酋', lat: 25.20, lng: 55.27 },
+  { id: 'istanbul', name: '伊斯坦布尔', en: 'Istanbul', region: '土耳其', lat: 41.01, lng: 28.98 },
+  { id: 'athens', name: '雅典', en: 'Athens', region: '希腊', lat: 37.98, lng: 23.73 },
+  { id: 'rome', name: '罗马', en: 'Rome', region: '意大利', lat: 41.90, lng: 12.50 },
+  { id: 'venice', name: '威尼斯', en: 'Venice', region: '意大利', lat: 45.44, lng: 12.32 },
+  { id: 'zurich', name: '苏黎世', en: 'Zurich', region: '瑞士', lat: 47.37, lng: 8.54 },
+  { id: 'paris', name: '巴黎', en: 'Paris', region: '法国', lat: 48.86, lng: 2.35 },
+  { id: 'london', name: '伦敦', en: 'London', region: '英国', lat: 51.51, lng: -0.13 },
+  { id: 'barcelona', name: '巴塞罗那', en: 'Barcelona', region: '西班牙', lat: 41.39, lng: 2.17 },
+  { id: 'amsterdam', name: '阿姆斯特丹', en: 'Amsterdam', region: '荷兰', lat: 52.37, lng: 4.90 },
+  { id: 'berlin', name: '柏林', en: 'Berlin', region: '德国', lat: 52.52, lng: 13.41 },
+  { id: 'reykjavik', name: '雷克雅未克', en: 'Reykjavik', region: '冰岛', lat: 64.15, lng: -21.94 },
+  { id: 'moscow', name: '莫斯科', en: 'Moscow', region: '俄罗斯', lat: 55.76, lng: 37.62 },
+  { id: 'cairo', name: '开罗', en: 'Cairo', region: '埃及', lat: 30.04, lng: 31.24 },
+  { id: 'capetown', name: '开普敦', en: 'Cape Town', region: '南非', lat: -33.92, lng: 18.42 },
+  { id: 'sydney', name: '悉尼', en: 'Sydney', region: '澳大利亚', lat: -33.87, lng: 151.21 },
+  { id: 'melbourne', name: '墨尔本', en: 'Melbourne', region: '澳大利亚', lat: -37.81, lng: 144.96 },
+  { id: 'auckland', name: '奥克兰', en: 'Auckland', region: '新西兰', lat: -36.85, lng: 174.76 },
+  { id: 'queenstown', name: '皇后镇', en: 'Queenstown', region: '新西兰', lat: -45.03, lng: 168.66 },
+  { id: 'newyork', name: '纽约', en: 'New York', region: '美国', lat: 40.71, lng: -74.01 },
+  { id: 'losangeles', name: '洛杉矶', en: 'Los Angeles', region: '美国', lat: 34.05, lng: -118.24 },
+  { id: 'sanfrancisco', name: '旧金山', en: 'San Francisco', region: '美国', lat: 37.77, lng: -122.42 },
+  { id: 'vancouver', name: '温哥华', en: 'Vancouver', region: '加拿大', lat: 49.28, lng: -123.12 },
+  { id: 'toronto', name: '多伦多', en: 'Toronto', region: '加拿大', lat: 43.65, lng: -79.38 },
+  { id: 'rio', name: '里约热内卢', en: 'Rio de Janeiro', region: '巴西', lat: -22.91, lng: -43.17 },
+  { id: 'lima', name: '利马', en: 'Lima', region: '秘鲁', lat: -12.05, lng: -77.04 }
+];
+const CITY_MAP = new Map(CITIES.map(c => [c.id, c]));
+
+const PRESETS = {
+  global: [
+    { cityId: 'shanghai', date: '2026.01', note: '外滩钟声与新年第一场灯火' },
+    { cityId: 'tokyo', date: '2026.03', note: '目黑川夜樱与晴空塔微风' },
+    { cityId: 'sydney', date: '2026.05', note: '南半球深秋的歌剧院日落' },
+    { cityId: 'dubai', date: '2026.06', note: '金色沙漠尽头的云端星河' },
+    { cityId: 'paris', date: '2026.08', note: '塞纳河畔的琥珀色黄昏' },
+    { cityId: 'reykjavik', date: '2026.10', note: '冰原之上邂逅翠绿极光' },
+    { cityId: 'newyork', date: '2026.11', note: '曼哈顿霓虹与第五大道初雪' },
+    { cityId: 'beijing', date: '2026.12', note: '岁末归途，万家灯火可亲' }
+  ],
+  china: [
+    { cityId: 'beijing', date: '2026.01', note: '紫禁城红墙白雪的冬日序曲' },
+    { cityId: 'harbin', date: '2026.02', note: '冰雪大世界的蓝色琉璃童话' },
+    { cityId: 'shanghai', date: '2026.04', note: '梧桐树影与咖啡香气' },
+    { cityId: 'xiamen', date: '2026.05', note: '鼓浪屿琴声与橘子海日落' },
+    { cityId: 'sanya', date: '2026.06', note: '北纬十八度的椰林星空' },
+    { cityId: 'dali', date: '2026.08', note: '苍山洱海边的慢时光' },
+    { cityId: 'lhasa', date: '2026.09', note: '离天空最近的日光之城' },
+    { cityId: 'urumqi', date: '2026.10', note: '天山脚下的金色白桦林' },
+    { cityId: 'chengdu', date: '2026.12', note: '锦官城的烟火与冬夜暖锅' }
+  ],
+  eurasia: [
+    { cityId: 'shanghai', date: '2026.02', note: '启程向西，奔赴浪漫大陆' },
+    { cityId: 'singapore', date: '2026.03', note: '滨海湾花园的璀璨星幕' },
+    { cityId: 'istanbul', date: '2026.05', note: '博斯普鲁斯海峡的欧亚晚风' },
+    { cityId: 'athens', date: '2026.06', note: '爱琴海的蓝白仲夏梦' },
+    { cityId: 'rome', date: '2026.07', note: '永恒之城的夏日微风' },
+    { cityId: 'zurich', date: '2026.09', note: '阿尔卑斯雪峰与湖光倒影' },
+    { cityId: 'paris', date: '2026.10', note: '铁塔整点闪烁的星钻' },
+    { cityId: 'london', date: '2026.12', note: '泰晤士河的圣诞星灯' }
+  ]
+};
+
+// =========================================================================
+// 2. PROCEDURAL HIGH-RES NIGHT EARTH & CLOUD TEXTURES (ZERO EXTERNAL IMAGES)
+// =========================================================================
+const CONTINENT_POLYGONS = [
+  // North America
+  [[-168,66],[-162,70],[-140,70],[-124,69],[-110,68],[-96,69],[-84,66],[-93,61],[-92,57],[-80,52],[-78,59],[-72,62],[-64,60],[-56,52],[-60,46],[-67,44],[-70,41],[-75,38],[-81,31],[-80,25],[-83,29],[-90,29],[-97,26],[-97,20],[-90,21],[-87,21],[-88,16],[-83,14],[-83,9],[-78,8],[-80,7],[-85,10],[-92,15],[-104,19],[-109,24],[-113,31],[-117,32],[-122,37],[-124,42],[-124,48],[-130,54],[-138,59],[-150,60],[-158,56],[-165,55],[-166,61]],
+  // Greenland
+  [[-52,60],[-42,60],[-34,68],[-22,74],[-18,81],[-38,83],[-58,81],[-72,77],[-58,72],[-54,66]],
+  // South America
+  [[-78,9],[-72,12],[-62,10],[-51,1],[-44,-2],[-35,-6],[-38,-14],[-41,-22],[-48,-26],[-53,-34],[-58,-38],[-65,-43],[-68,-52],[-72,-55],[-75,-48],[-73,-38],[-71,-30],[-70,-18],[-77,-12],[-81,-5],[-79,2]],
+  // Europe (continental)
+  [[-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[10,57],[12,56],[16,54],[21,55],[24,60],[30,60],[32,68],[42,68],[58,69],[60,56],[52,47],[42,45],[38,45],[32,46],[28,41],[24,38],[22,36],[19,40],[14,45],[18,40],[15,38],[12,42],[9,44],[5,43],[1,41],[-4,36]],
+  // Scandinavia
+  [[5,59],[10,59],[12,56],[18,59],[20,64],[25,66],[30,70],[20,70],[14,68],[10,64],[5,62]],
+  // UK & Ireland
+  [[-6,50],[1,51],[2,53],[-1,55],[-3,58],[-6,57],[-5,53]],
+  [[-10,52],[-6,52],[-6,55],[-9,55]],
+  // Iceland
+  [[-24,64],[-14,64],[-14,66],[-23,66]],
+  // Africa
+  [[-17,15],[-13,28],[-6,36],[3,37],[11,37],[11,33],[20,32],[25,31],[32,31],[34,27],[40,18],[43,12],[51,12],[49,5],[41,-2],[40,-12],[35,-24],[31,-30],[25,-34],[18,-34],[14,-23],[12,-14],[12,-6],[9,4],[3,6],[-7,5],[-14,10]],
+  // Madagascar
+  [[44,-25],[47,-25],[50,-15],[48,-12],[44,-18]],
+  // Asia Mainland
+  [[36,37],[42,41],[49,40],[54,40],[56,46],[62,55],[68,66],[74,72],[104,77],[125,73],[144,71],[168,68],[177,66],[166,60],[162,55],[157,51],[142,54],[136,44],[130,41],[129,35],[126,37],[124,40],[121,39],[118,39],[122,37],[120,34],[122,31],[120,27],[117,23],[113,22],[108,21],[109,13],[105,9],[101,13],[103,2],[100,6],[98,16],[94,16],[89,22],[85,20],[80,14],[77,8],[73,19],[67,25],[60,25],[56,27],[49,30],[52,24],[59,22],[54,17],[44,13],[40,20],[35,29],[35,34]],
+  // Japan
+  [[130,31],[132,33],[136,34],[140,35],[141,39],[140,41],[138,38],[135,35],[131,34]],
+  [[140,42],[145,43],[144,45],[141,44]],
+  // Taiwan
+  [[120.2,22.1],[121.6,22.8],[121.9,25.2],[120.8,24.8]],
+  // Philippines
+  [[120,14],[122,18],[124,14],[126,7],[123,7],[121,11]],
+  // Borneo
+  [[109,1],[115,6],[119,5],[117,-3],[111,-3]],
+  // Sumatra
+  [[95,5],[100,2],[106,-6],[104,-6],[97,1]],
+  // Java
+  [[106,-6],[114,-8],[114,-9],[106,-7.5]],
+  // Papua / New Guinea
+  [[131,-2],[141,-2.5],[148,-7],[150,-10],[142,-8],[135,-5]],
+  // Australia
+  [[114,-22],[122,-17],[131,-12],[136,-12],[142,-11],[146,-18],[153,-27],[151,-34],[147,-38],[141,-38],[136,-35],[128,-32],[115,-34],[113,-27]],
+  // Tasmania
+  [[145,-41],[148,-41],[147,-43.5],[145,-43]],
+  // New Zealand
+  [[173,-35],[178,-38],[175,-41],[173,-39]],
+  [[167,-46],[172,-44],[174,-41],[170,-42],[166,-45]],
+  // Sri Lanka
+  [[80,9.5],[81.8,7.5],[80.4,6],[79.7,7.8]],
+  // Cuba & Caribbean
+  [[-85,22],[-79,23],[-74,20],[-78,20],[-83,21]],
+  // Antarctica hint
+  [[-180,-78],[-140,-75],[-90,-73],[-60,-65],[-40,-74],[0,-71],[60,-68],[120,-67],[170,-72],[180,-78],[180,-90],[-180,-90]]
+];
+
+const LIGHT_CLUSTERS = [
+  // [lng, lat, spread, count, intensity]
+  [121.4, 31.2, 4.2, 110, 1.0], // East China
+  [116.4, 39.8, 4.0, 95, 0.95], // North China
+  [113.5, 23.0, 3.4, 88, 0.95], // Pearl River Delta
+  [105.5, 30.2, 3.6, 55, 0.72], // Sichuan Basin
+  [139.5, 35.7, 3.2, 95, 1.0],  // Japan Honshu
+  [127.0, 37.3, 2.2, 55, 0.9],  // Korea
+  [103.8, 1.4, 2.5, 42, 0.85],  // Singapore / Malay
+  [100.5, 13.8, 2.5, 36, 0.7],  // Thailand
+  [77.2, 28.5, 5.5, 90, 0.78],  // North India
+  [73.0, 19.0, 4.0, 62, 0.74],  // West/South India
+  [55.2, 25.2, 3.2, 48, 0.92],  // Dubai / Gulf
+  [31.2, 30.0, 2.2, 54, 0.95],  // Nile Delta / Cairo
+  [29.0, 41.0, 3.5, 55, 0.82],  // Istanbul / Aegean
+  [12.5, 43.0, 4.2, 85, 0.9],   // Italy
+  [3.0, 48.8, 5.0, 120, 0.95],  // France / Benelux
+  [-0.5, 52.0, 3.0, 80, 0.95],  // UK
+  [10.5, 51.0, 4.5, 95, 0.92],  // Germany / Central Europe
+  [-3.5, 40.4, 3.5, 55, 0.82],  // Spain
+  [37.6, 55.8, 4.5, 72, 0.88],  // Moscow
+  [-74.0, 40.7, 5.5, 135, 1.0], // US East Coast
+  [-87.6, 41.8, 5.0, 82, 0.85], // US Midwest
+  [-96.8, 32.8, 4.5, 65, 0.8],  // Texas
+  [-118.5, 35.0, 4.0, 92, 0.95],// California
+  [-99.1, 19.4, 3.2, 52, 0.82], // Mexico City
+  [-46.6, -23.5, 4.2, 68, 0.88],// Sao Paulo / Rio
+  [-58.4, -34.6, 3.0, 46, 0.82],// Buenos Aires
+  [151.0, -34.0, 3.5, 50, 0.88],// Sydney / Melbourne
+  [18.4, -33.9, 2.5, 28, 0.75], // Cape Town
+  [28.0, -26.2, 2.5, 34, 0.78]  // Johannesburg
+];
+
+function createEarthTextures() {
+  const W = 2048, H = 1024;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = W; colorCanvas.height = H;
+  const ctx = colorCanvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = W; bumpCanvas.height = H;
+  const bctx = bumpCanvas.getContext('2d');
+
+  // 1. Deep night sapphire ocean gradient
+  const oceanGrad = ctx.createLinearGradient(0, 0, 0, H);
+  oceanGrad.addColorStop(0.0, '#07152a');
+  oceanGrad.addColorStop(0.18, '#040e20');
+  oceanGrad.addColorStop(0.5, '#030b1a');
+  oceanGrad.addColorStop(0.82, '#040e20');
+  oceanGrad.addColorStop(1.0, '#0a1d36');
+  ctx.fillStyle = oceanGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  bctx.fillStyle = '#181818';
+  bctx.fillRect(0, 0, W, H);
+
+  // Subtle holographic latitude/longitude grid on ocean
+  ctx.save();
+  ctx.strokeStyle = 'rgba(72, 185, 245, 0.09)';
+  ctx.lineWidth = 1;
+  for (let lng = -180; lng <= 180; lng += 15) {
+    const x = ((lng + 180) / 360) * W;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let lat = -75; lat <= 75; lat += 15) {
+    const y = ((90 - lat) / 180) * H;
+    ctx.beginPath();
+    ctx.strokeStyle = lat === 0 ? 'rgba(92, 225, 255, 0.22)' : 'rgba(72, 185, 245, 0.09)';
+    ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  const toXY = (lng, lat) => [((lng + 180) / 360) * W, ((90 - lat) / 180) * H];
+
+  // 2. Continents with soft glowing coastal rim + dark indigo interior
+  const landGrad = ctx.createLinearGradient(0, 0, 0, H);
+  landGrad.addColorStop(0, '#132d4c');
+  landGrad.addColorStop(0.5, '#0e223d');
+  landGrad.addColorStop(1, '#183758');
+
+  for (const poly of CONTINENT_POLYGONS) {
+    ctx.save();
+    ctx.beginPath();
+    poly.forEach(([lng, lat], idx) => {
+      const [x, y] = toXY(lng, lat);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+
+    // Outer ocean glow along coastline
+    ctx.shadowColor = 'rgba(84, 212, 255, 0.55)';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = landGrad;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(105, 224, 255, 0.56)';
+    ctx.lineWidth = 1.65;
+    ctx.stroke();
+    ctx.restore();
+
+    // Bump mask for land
+    bctx.beginPath();
+    poly.forEach(([lng, lat], idx) => {
+      const [x, y] = toXY(lng, lat);
+      if (idx === 0) bctx.moveTo(x, y);
+      else bctx.lineTo(x, y);
+    });
+    bctx.closePath();
+    bctx.fillStyle = '#909090';
+    bctx.fill();
+  }
+
+  // 3. Deterministic pseudo-random golden metropolitan night lights
+  let seed = 20260711;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [clng, clat, spread, count, intensity] of LIGHT_CLUSTERS) {
+    // Soft city cluster ambient halo
+    const [cx, cy] = toXY(clng, clat);
+    const haloR = spread * 9.5;
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, haloR);
+    g.addColorStop(0, `rgba(255, 206, 120, ${0.32 * intensity})`);
+    g.addColorStop(0.5, `rgba(255, 162, 74, ${0.12 * intensity})`);
+    g.addColorStop(1, 'rgba(255, 150, 60, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, haloR, 0, Math.PI * 2); ctx.fill();
+
+    // Individual bright golden pinpoints
+    for (let i = 0; i < count; i++) {
+      const ang = rand() * Math.PI * 2;
+      const dist = Math.pow(rand(), 1.6) * spread;
+      const lng = clng + Math.cos(ang) * dist * 1.35;
+      const lat = clat + Math.sin(ang) * dist;
+      const [px, py] = toXY(lng, lat);
+      const r = 0.7 + rand() * 1.9;
+      const a = (0.35 + rand() * 0.65) * intensity;
+      ctx.fillStyle = rand() > 0.28
+        ? `rgba(255, 224, 152, ${a})`
+        : `rgba(140, 232, 255, ${a * 0.85})`;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Subtle micro-glow on all 58 built-in cities
+  for (const c of CITIES) {
+    const [cx, cy] = toXY(c.lng, c.lat);
+    const g = ctx.createRadialGradient(cx, cy, 0.5, cx, cy, 9);
+    g.addColorStop(0, 'rgba(255, 240, 195, 0.78)');
+    g.addColorStop(0.45, 'rgba(255, 190, 95, 0.25)');
+    g.addColorStop(1, 'rgba(255, 180, 80, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  const colorTex = new THREE.CanvasTexture(colorCanvas);
+  colorTex.colorSpace = THREE.SRGBColorSpace;
+  colorTex.anisotropy = 8;
+
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.anisotropy = 4;
+
+  // 4. Procedural wispy cloud layer
+  const cloudCanvas = document.createElement('canvas');
+  cloudCanvas.width = 1024; cloudCanvas.height = 512;
+  const cctx = cloudCanvas.getContext('2d');
+  cctx.clearRect(0, 0, 1024, 512);
+  for (let i = 0; i < 240; i++) {
+    const x = rand() * 1024;
+    const y = 38 + rand() * 436;
+    const rx = 24 + rand() * 88;
+    const ry = 7 + rand() * 24;
+    const alpha = 0.025 + rand() * 0.055;
+    const grad = cctx.createRadialGradient(x, y, 2, x, y, rx);
+    grad.addColorStop(0, `rgba(195, 234, 255, ${alpha})`);
+    grad.addColorStop(0.6, `rgba(145, 208, 255, ${alpha * 0.45})`);
+    grad.addColorStop(1, 'rgba(130, 195, 255, 0)');
+    cctx.save();
+    cctx.translate(x, y);
+    cctx.scale(1, ry / rx);
+    cctx.fillStyle = grad;
+    cctx.beginPath(); cctx.arc(0, 0, rx, 0, Math.PI * 2); cctx.fill();
+    cctx.restore();
+  }
+  const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+  cloudTex.wrapS = THREE.RepeatWrapping;
+
+  return { colorTex, bumpTex, cloudTex };
+}
+
+// =========================================================================
+// 3. GEOGRAPHIC MATH HELPERS
+// =========================================================================
+const EARTH_RADIUS = 5.0;
+const DEG2RAD = Math.PI / 180;
+
+function latLngToVec3(lat, lng, radius = EARTH_RADIUS) {
+  const phi = (90 - lat) * DEG2RAD;
+  const theta = (lng + 180) * DEG2RAD;
+  return new THREE.Vector3(
+    -radius * Math.sin(phi) * Math.cos(theta),
+     radius * Math.cos(phi),
+     radius * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function haversineKm(c1, c2) {
+  const R = 6371;
+  const dLat = (c2.lat - c1.lat) * DEG2RAD;
+  const dLng = (c2.lng - c1.lng) * DEG2RAD;
+  const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(c1.lat * DEG2RAD) * Math.cos(c2.lat * DEG2RAD) *
+            Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatKmShort(km) {
+  if (km >= 10000) return (km / 1000).toFixed(1) + 'k';
+  return Math.round(km).toLocaleString();
+}
+
+// =========================================================================
+// 4. THREE.JS SCENE, BLOOM & ORBITAL ASTROLABE SETUP
+// =========================================================================
+const container = document.getElementById('canvas-container');
+const labelsLayer = document.getElementById('labels-layer');
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 300);
+
+// Initial camera faces East Asia / Eurasia with clean full-globe framing
+const initFocusPos = latLngToVec3(24, 110, 18.4);
+camera.position.copy(initFocusPos);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: true,
+  preserveDrawingBuffer: true,
+  powerPreference: 'high-performance'
+});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+  type: THREE.HalfFloatType,
+  samples: 4
+});
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.56, 0.44, 0.25
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.enablePan = false;
+controls.minDistance = 9.2;
+controls.maxDistance = 28.0;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.42;
+
+// Lighting
+scene.add(new THREE.AmbientLight(0x88b8ff, 1.35));
+const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.65);
+sunLight.position.set(16, 10, 14);
+scene.add(sunLight);
+const rimLight = new THREE.DirectionalLight(0x42c2ff, 1.05);
+rimLight.position.set(-14, -6, -16);
+scene.add(rimLight);
+
+// Deep Space Starfield (3,600 multi-temperature twinkling stars)
+function buildStarfield() {
+  const count = 3600;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const sz = new Float32Array(count);
+  const ph = new Float32Array(count);
+  const palette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#bde7ff'),
+    new THREE.Color('#ffe5b4'),
+    new THREE.Color('#8ec8ff')
+  ];
+  for (let i = 0; i < count; i++) {
+    const r = 42 + Math.random() * 88;
+    const u = Math.random();
+    const v = Math.random();
+    const theta = 2 * Math.PI * u;
+    const phi = Math.acos(2 * v - 1);
+    pos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+    pos[i * 3 + 1] = r * Math.cos(phi);
+    pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    const c = palette[Math.floor(Math.random() * palette.length)];
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    sz[i] = 0.9 + Math.pow(Math.random(), 2.6) * 3.1;
+    ph[i] = Math.random() * Math.PI * 2;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) } },
+    vertexShader: `
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.58 + 0.42 * sin(uTime * 1.4 + aPhase);
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * uPixelRatio * (160.0 / -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        float glow = pow(1.0 - d * 2.0, 2.2);
+        gl_FragColor = vec4(vColor * vTwinkle, glow * 0.92);
+      }
+    `
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  return mat;
+}
+const starMat = buildStarfield();
+
+// Globe Master Group
+const globeGroup = new THREE.Group();
+scene.add(globeGroup);
+
+const { colorTex, bumpTex, cloudTex } = createEarthTextures();
+
+// Earth Core Sphere
+const earthMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_RADIUS, 96, 96),
+  new THREE.MeshStandardMaterial({
+    map: colorTex,
+    bumpMap: bumpTex,
+    bumpScale: 0.045,
+    roughness: 0.68,
+    metalness: 0.14,
+    emissive: new THREE.Color('#0c2140'),
+    emissiveMap: colorTex,
+    emissiveIntensity: 0.92
+  })
+);
+globeGroup.add(earthMesh);
+
+// Drifting Translucent Cloud Sphere
+const cloudMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_RADIUS * 1.015, 64, 64),
+  new THREE.MeshStandardMaterial({
+    map: cloudTex,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    roughness: 0.9
+  })
+);
+globeGroup.add(cloudMesh);
+
+// Inner Atmospheric Fresnel Rim (FrontSide additive)
+const innerAtmoMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: {
+    uColor: { value: new THREE.Color('#47cfff') }
+  },
+  vertexShader: `
+    varying vec3 vNormalWorld;
+    varying vec3 vViewDir;
+    void main() {
+      vec4 worldPos = modelMatrix * vec4(position, 1.0);
+      vNormalWorld = normalize(mat3(modelMatrix) * normal);
+      vViewDir = normalize(cameraPosition - worldPos.xyz);
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying vec3 vNormalWorld;
+    varying vec3 vViewDir;
+    void main() {
+      float ndotv = clamp(dot(normalize(vNormalWorld), normalize(vViewDir)), 0.0, 1.0);
+      float rim = pow(1.0 - ndotv, 3.2);
+      gl_FragColor = vec4(uColor, rim * 0.72);
+    }
+  `
+});
+globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_RADIUS * 1.022, 64, 64), innerAtmoMat));
+
+// Outer Atmospheric Scattering Halo (BackSide additive)
+const outerAtmoMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+  uniforms: {
+    uColor: { value: new THREE.Color('#2ea6ff') }
+  },
+  vertexShader: `
+    varying vec3 vNormalWorld;
+    varying vec3 vViewDir;
+    void main() {
+      vec4 worldPos = modelMatrix * vec4(position, 1.0);
+      vNormalWorld = normalize(mat3(modelMatrix) * normal);
+      vViewDir = normalize(cameraPosition - worldPos.xyz);
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying vec3 vNormalWorld;
+    varying vec3 vViewDir;
+    void main() {
+      float factor = clamp(dot(-normalize(vNormalWorld), normalize(vViewDir)), 0.0, 1.0);
+      float halo = pow(factor, 2.8) * 0.88;
+      gl_FragColor = vec4(uColor, halo * 0.64);
+    }
+  `
+});
+globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_RADIUS * 1.155, 64, 64), outerAtmoMat));
+
+// Tilted Champagne-Gold Orbital Astrolabe Ring + Floating Dust
+const astrolabeGroup = new THREE.Group();
+astrolabeGroup.rotation.x = 0.24;
+astrolabeGroup.rotation.z = -0.18;
+scene.add(astrolabeGroup);
+
+function buildOrbitalRings() {
+  const makeCircle = (r, color, opacity, dashed = false) => {
+    const pts = [];
+    for (let i = 0; i <= 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = dashed
+      ? new THREE.LineDashedMaterial({ color, transparent: true, opacity, dashSize: 0.24, gapSize: 0.16 })
+      : new THREE.LineBasicMaterial({ color, transparent: true, opacity });
+    const line = new THREE.Line(geo, mat);
+    if (dashed) line.computeLineDistances();
+    return line;
+  };
+  astrolabeGroup.add(makeCircle(EARTH_RADIUS * 1.29, 0xf6ce80, 0.28, false));
+  astrolabeGroup.add(makeCircle(EARTH_RADIUS * 1.34, 0x5ce1ff, 0.22, true));
+
+  // Orbiting stardust particles along ring
+  const dustCount = 260;
+  const dPos = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) {
+    const a = (i / dustCount) * Math.PI * 2 + Math.random() * 0.1;
+    const r = EARTH_RADIUS * (1.25 + Math.random() * 0.14);
+    dPos[i * 3] = Math.cos(a) * r;
+    dPos[i * 3 + 1] = (Math.random() - 0.5) * 0.18;
+    dPos[i * 3 + 2] = Math.sin(a) * r;
+  }
+  const dGeo = new THREE.BufferGeometry();
+  dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  const dMat = new THREE.PointsMaterial({
+    color: 0xffdf9e, size: 0.085, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  astrolabeGroup.add(new THREE.Points(dGeo, dMat));
+}
+buildOrbitalRings();
+
+// =========================================================================
+// 5. DYNAMIC ROUTE ARCS, CITY BEACONS, COMET PULSES & LOVE HEART
+// =========================================================================
+const routeGroup = new THREE.Group();
+globeGroup.add(routeGroup);
+
+let animatedComets = [];
+let animatedPulses = [];
+let activeLabels = []; // { el, pos3D, stopIndex }
+let loveHeartObj = null;
+let loveBurstParticles = [];
+
+function clearRouteGroup() {
+  while (routeGroup.children.length > 0) {
+    const obj = routeGroup.children.pop();
+    obj.traverse?.(child => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+        else child.material.dispose();
+      }
+    });
+  }
+  labelsLayer.innerHTML = '';
+  animatedComets = [];
+  animatedPulses = [];
+  activeLabels = [];
+  loveHeartObj = null;
+  loveBurstParticles = [];
+}
+
+function addCityBeacon(city, indexLabel, isLove, stopIndex, onClickCb) {
+  const pos = latLngToVec3(city.lat, city.lng, EARTH_RADIUS * 1.004);
+  const normal = pos.clone().normalize();
+  const accentColor = isLove ? 0xff77aa : 0xf6ce80;
+  const ringColor = isLove ? 0xff9ec4 : 0x62e4ff;
+
+  // Bright star core orb
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(isLove ? 0.095 : 0.075, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  orb.position.copy(pos);
+  routeGroup.add(orb);
+
+  // Outer halo sphere
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(isLove ? 0.165 : 0.135, 16, 16),
+    new THREE.MeshBasicMaterial({
+      color: accentColor, transparent: true, opacity: 0.45,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  halo.position.copy(pos);
+  routeGroup.add(halo);
+
+  // Radial crystal light pillar
+  const pillarHeight = isLove ? 0.56 : 0.36;
+  const pillarGeo = new THREE.CylinderGeometry(0.008, 0.032, pillarHeight, 10, 1, true);
+  pillarGeo.translate(0, pillarHeight / 2, 0);
+  const pillarMat = new THREE.MeshBasicMaterial({
+    color: accentColor, transparent: true, opacity: 0.72,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+  pillar.position.copy(pos);
+  pillar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+  routeGroup.add(pillar);
+
+  // Expanding surface pulse ring
+  const ringGeo = new THREE.RingGeometry(0.11, 0.155, 32);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: ringColor, transparent: true, opacity: 0.8,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.position.copy(pos.clone().multiplyScalar(1.003));
+  ring.lookAt(pos.clone().multiplyScalar(2.0));
+  routeGroup.add(ring);
+  animatedPulses.push({ mesh: ring, phase: stopIndex * 0.85 });
+
+  // Projected HTML Label
+  const el = document.createElement('div');
+  el.className = 'city-label' + (isLove ? ' love-mode' : '');
+  el.innerHTML = `<span class="dot"></span>${indexLabel ? `<span class="idx">${indexLabel}</span>` : ''}<span>${city.name}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClickCb();
+  });
+  labelsLayer.appendChild(el);
+  activeLabels.push({
+    el,
+    pos3D: latLngToVec3(city.lat, city.lng, EARTH_RADIUS + (isLove ? 0.45 : 0.34)),
+    surfaceNormal: normal,
+    stopIndex,
+    cityId: city.id
+  });
+}
+
+function createGeodesicCurve(c1, c2, altitudeBoost = 1.0) {
+  const start = latLngToVec3(c1.lat, c1.lng, EARTH_RADIUS * 1.006);
+  const end = latLngToVec3(c2.lat, c2.lng, EARTH_RADIUS * 1.006);
+  const chord = start.distanceTo(end);
+  const arcHeight = EARTH_RADIUS + (0.45 + chord * 0.29) * altitudeBoost;
+
+  const mid1 = start.clone().lerp(end, 0.32).normalize().multiplyScalar(arcHeight);
+  const mid2 = start.clone().lerp(end, 0.68).normalize().multiplyScalar(arcHeight);
+  return new THREE.CubicBezierCurve3(start, mid1, mid2, end);
+}
+
+function addFlightArc(c1, c2, legIndex, isLove = false) {
+  const curve = createGeodesicCurve(c1, c2, isLove ? 1.18 : 1.0);
+  const samples = 76;
+  const pts = curve.getPoints(samples);
+
+  // Vertex-colored gradient glowing arc line
+  const posArr = new Float32Array(pts.length * 3);
+  const colArr = new Float32Array(pts.length * 3);
+  const colStart = new THREE.Color(isLove ? '#ff6ea8' : '#5ce1ff');
+  const colMid   = new THREE.Color(isLove ? '#ffd7a8' : '#fff0c2');
+  const colEnd   = new THREE.Color(isLove ? '#ff8bb8' : '#f6ce80');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pts.length; i++) {
+    const t = i / (pts.length - 1);
+    posArr[i * 3] = pts[i].x;
+    posArr[i * 3 + 1] = pts[i].y;
+    posArr[i * 3 + 2] = pts[i].z;
+    if (t < 0.5) tmp.copy(colStart).lerp(colMid, t * 2);
+    else tmp.copy(colMid).lerp(colEnd, (t - 0.5) * 2);
+    colArr[i * 3] = tmp.r; colArr[i * 3 + 1] = tmp.g; colArr[i * 3 + 2] = tmp.b;
+  }
+
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  lineGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  const lineMat = new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: isLove ? 0.94 : 0.78,
+    blending: THREE.AdditiveBlending
+  });
+  routeGroup.add(new THREE.Line(lineGeo, lineMat));
+
+  // Subtle translucent tube glow for rich cinema volume
+  const tubeGeo = new THREE.TubeGeometry(curve, 64, isLove ? 0.032 : 0.017, 8, false);
+  const tubeMat = new THREE.MeshBasicMaterial({
+    color: isLove ? 0xff7eb3 : 0x76d6ff,
+    transparent: true, opacity: isLove ? 0.34 : 0.22,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  routeGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+  // Animated flying glowing comet pulse along arc
+  const cometHead = new THREE.Mesh(
+    new THREE.SphereGeometry(isLove ? 0.088 : 0.062, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  const cometGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(isLove ? 0.165 : 0.125, 12, 12),
+    new THREE.MeshBasicMaterial({
+      color: isLove ? 0xff82b5 : 0xffe096,
+      transparent: true, opacity: 0.62,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  cometHead.add(cometGlow);
+  routeGroup.add(cometHead);
+
+  // Comet trail points
+  const tailLen = 18;
+  const tailPos = new Float32Array(tailLen * 3);
+  const tailGeo = new THREE.BufferGeometry();
+  tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
+  const tailMat = new THREE.LineBasicMaterial({
+    color: isLove ? 0xffb3d1 : 0xfff0be,
+    transparent: true, opacity: 0.82,
+    blending: THREE.AdditiveBlending
+  });
+  const tailLine = new THREE.Line(tailGeo, tailMat);
+  routeGroup.add(tailLine);
+
+  animatedComets.push({
+    curve, head: cometHead, tailLine, tailLen,
+    offset: (legIndex * 0.27) % 1,
+    speed: isLove ? 0.24 : 0.20 + (legIndex % 3) * 0.025,
+    reverse: false
+  });
+
+  // In Love mode, add a second counter-flowing comet + floating 3D particle heart at apex!
+  if (isLove) {
+    const comet2 = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffe4f0 })
+    );
+    routeGroup.add(comet2);
+    const t2Geo = new THREE.BufferGeometry();
+    t2Geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tailLen * 3), 3));
+    const t2Line = new THREE.Line(t2Geo, new THREE.LineBasicMaterial({
+      color: 0xffd099, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending
+    }));
+    routeGroup.add(t2Line);
+    animatedComets.push({
+      curve, head: comet2, tailLine: t2Line, tailLen,
+      offset: 0.5, speed: 0.24, reverse: true
+    });
+
+    // 3D Particle Heart shimmering above arc apex
+    const apex = curve.getPoint(0.5);
+    const heartPts = [];
+    const heartCols = [];
+    const cA = new THREE.Color('#ff5e9c');
+    const cB = new THREE.Color('#ffe0a8');
+    for (let i = 0; i < 420; i++) {
+      const t = Math.random() * Math.PI * 2;
+      const fill = Math.pow(Math.random(), 0.45);
+      const hx = 16 * Math.pow(Math.sin(t), 3) * 0.024 * fill;
+      const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.024 * fill;
+      const hz = (Math.random() - 0.5) * 0.14 * (1 - fill * 0.5);
+      heartPts.push(hx, hy, hz);
+      const mc = cA.clone().lerp(cB, Math.random() * 0.55);
+      heartCols.push(mc.r, mc.g, mc.b);
+    }
+    const hGeo = new THREE.BufferGeometry();
+    hGeo.setAttribute('position', new THREE.Float32BufferAttribute(heartPts, 3));
+    hGeo.setAttribute('color', new THREE.Float32BufferAttribute(heartCols, 3));
+    const hMat = new THREE.PointsMaterial({
+      size: 0.082, vertexColors: true, transparent: true, opacity: 0.95,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    loveHeartObj = new THREE.Points(hGeo, hMat);
+    loveHeartObj.position.copy(apex.clone().add(apex.clone().normalize().multiplyScalar(0.52)));
+    routeGroup.add(loveHeartObj);
+  }
+  return curve;
+}
+
+// =========================================================================
+// 6. APPLICATION STATE & CAMERA FLY-TO ENGINE
+// =========================================================================
+const STORAGE_KEY = 'travel_globe_2026_v1';
+let state = {
+  mode: 'travel', // 'travel' | 'love'
+  preset: 'global',
+  stops: JSON.parse(JSON.stringify(PRESETS.global)),
+  loveA: 'shanghai',
+  loveB: 'paris',
+  loveQuote: '跨越山海去见你 · 2026',
+  activeStopIdx: -1,
+  tourRunning: false,
+  tourTimer: null,
+  autoSpin: true
+};
+
+// Load saved stops if valid
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  if (saved && Array.isArray(saved.stops) && saved.stops.length >= 2) {
+    state.stops = saved.stops.filter(s => CITY_MAP.has(s.cityId));
+    if (saved.loveA && CITY_MAP.has(saved.loveA)) state.loveA = saved.loveA;
+    if (saved.loveB && CITY_MAP.has(saved.loveB)) state.loveB = saved.loveB;
+    if (typeof saved.loveQuote === 'string') state.loveQuote = saved.loveQuote;
+  }
+} catch (_) {}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      stops: state.stops, loveA: state.loveA, loveB: state.loveB, loveQuote: state.loveQuote
+    }));
+  } catch (_) {}
+}
+
+// Smooth spherical camera transition
+let camAnim = null;
+function flyToLatLng(lat, lng, distance = 16.4, durationMs = 1150) {
+  const targetDir = latLngToVec3(lat, lng, 1).normalize();
+  const startDir = camera.position.clone().normalize();
+  const startDist = camera.position.length();
+  camAnim = {
+    startDir, targetDir, startDist, targetDist: distance,
+    startTime: performance.now(), duration: durationMs
+  };
+}
+
+function flyToPairMidpoint(c1, c2) {
+  const v1 = latLngToVec3(c1.lat, c1.lng, 1).normalize();
+  const v2 = latLngToVec3(c2.lat, c2.lng, 1).normalize();
+  const mid = v1.clone().add(v2);
+  if (mid.lengthSq() < 0.001) mid.set(0, 1, 0);
+  mid.normalize();
+  const lat = Math.asin(THREE.MathUtils.clamp(mid.y, -1, 1)) / DEG2RAD;
+  const lng = (Math.atan2(mid.z, -mid.x) / DEG2RAD) - 180;
+  const km = haversineKm(c1, c2);
+  const dist = THREE.MathUtils.clamp(15.6 + (km / 20000) * 5.0, 15.6, 20.6);
+  flyToLatLng(lat, lng, dist, 1250);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// =========================================================================
+// 7. REBUILD SCENE & UI FROM STATE
+// =========================================================================
+function getTotalMileageKm() {
+  let total = 0;
+  for (let i = 0; i < state.stops.length - 1; i++) {
+    const c1 = CITY_MAP.get(state.stops[i].cityId);
+    const c2 = CITY_MAP.get(state.stops[i + 1].cityId);
+    if (c1 && c2) total += haversineKm(c1, c2);
+  }
+  return total;
+}
+
+function rebuildGlobeRoutes() {
+  clearRouteGroup();
+
+  const captionMain = document.getElementById('caption-main');
+  const captionSub = document.getElementById('caption-sub');
+
+  if (state.mode === 'travel') {
+    // Update atmosphere tint to crisp sapphire-cyan
+    innerAtmoMat.uniforms.uColor.value.set('#47cfff');
+    outerAtmoMat.uniforms.uColor.value.set('#2ea6ff');
+
+    const uniqueVisited = new Set();
+    state.stops.forEach((stop, idx) => {
+      const city = CITY_MAP.get(stop.cityId);
+      if (!city) return;
+      uniqueVisited.add(city.id);
+      addCityBeacon(city, String(idx + 1), false, idx, () => focusStop(idx));
+      if (idx < state.stops.length - 1) {
+        const nextCity = CITY_MAP.get(state.stops[idx + 1].cityId);
+        if (nextCity && nextCity.id !== city.id) {
+          addFlightArc(city, nextCity, idx, false);
+        }
+      }
+    });
+
+    const totalKm = getTotalMileageKm();
+    document.getElementById('stat-cities').textContent = String(uniqueVisited.size);
+    document.getElementById('stat-km').textContent = formatKmShort(totalKm);
+    document.getElementById('stat-loops').textContent = (totalKm / 40075).toFixed(2);
+    document.getElementById('panel-sub-count').textContent = `${state.stops.length} 站`;
+
+    captionMain.textContent = '2026 · 世界很大，我们终会抵达';
+    captionSub.textContent = `已点亮 ${uniqueVisited.size} 座城市 · 累计航程 ${Math.round(totalKm).toLocaleString()} km`;
+  } else {
+    // Long-Distance Love Mode
+    innerAtmoMat.uniforms.uColor.value.set('#ff8ec0');
+    outerAtmoMat.uniforms.uColor.value.set('#b85dff');
+
+    const cA = CITY_MAP.get(state.loveA) || CITIES[0];
+    const cB = CITY_MAP.get(state.loveB) || CITIES[38];
+
+    addCityBeacon(cA, 'A', true, 0, () => flyToLatLng(cA.lat, cA.lng, 15.6));
+    addCityBeacon(cB, 'B', true, 1, () => flyToLatLng(cB.lat, cB.lng, 15.6));
+    if (cA.id !== cB.id) {
+      addFlightArc(cA, cB, 0, true);
+    }
+
+    const km = haversineKm(cA, cB);
+    const hours = Math.max(0.8, km / 810).toFixed(1);
+    const tzDiff = Math.round((cB.lng - cA.lng) / 15);
+    const tzText = tzDiff === 0 ? '同频无时差' : `约 ${Math.abs(tzDiff)} 小时时差`;
+
+    document.getElementById('love-pair-label').textContent = `${cA.name}  ↔  ${cB.name}`;
+    document.getElementById('love-km-val').textContent = `${Math.round(km).toLocaleString()} km`;
+    document.getElementById('love-meta-text').textContent = `直飞约 ${hours} 小时 · ${tzText}`;
+
+    captionMain.textContent = state.loveQuote || '跨越山海去见你 · 2026';
+    captionSub.textContent = `${cA.name} ↔ ${cB.name} · 相隔 ${Math.round(km).toLocaleString()} km · 心动同频`;
+  }
+
+  renderStopListUI();
+}
+
+function renderStopListUI() {
+  const listEl = document.getElementById('stop-list');
+  listEl.innerHTML = '';
+  state.stops.forEach((stop, idx) => {
+    const city = CITY_MAP.get(stop.cityId);
+    if (!city) return;
+    const item = document.createElement('div');
+    item.className = 'stop-item' + (state.activeStopIdx === idx ? ' active' : '');
+    item.innerHTML = `
+      <div class="stop-num">${idx + 1}</div>
+      <div class="stop-info">
+        <div class="stop-head">
+          <span class="stop-name">${city.name} <span style="font-size:10px;color:var(--text-dim);font-weight:400;">${city.region}</span></span>
+          <span class="stop-date">${stop.date || '2026'}</span>
+        </div>
+        <div class="stop-note">${stop.note || '在此留下 2026 的珍贵足迹'}</div>
+      </div>
+      <button class="stop-del" title="删除此站">×</button>
+    `;
+    item.addEventListener('click', () => focusStop(idx));
+    item.querySelector('.stop-del').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.stops.length <= 2) {
+        showToast('至少保留 2 座城市以构成航线');
+        return;
+      }
+      state.stops.splice(idx, 1);
+      state.activeStopIdx = -1;
+      saveState();
+      rebuildGlobeRoutes();
+      showToast(`已移除 ${city.name}`);
+    });
+    listEl.appendChild(item);
+  });
+}
+
+function focusStop(idx) {
+  const stop = state.stops[idx];
+  if (!stop) return;
+  const city = CITY_MAP.get(stop.cityId);
+  if (!city) return;
+  state.activeStopIdx = idx;
+  flyToLatLng(city.lat, city.lng, 16.2, 1100);
+  document.getElementById('caption-main').textContent = `第 ${idx + 1} 站 · ${city.name} (${stop.date || '2026'})`;
+  document.getElementById('caption-sub').textContent = stop.note || `${city.en} · ${city.region}`;
+  renderStopListUI();
+  activeLabels.forEach(l => l.el.classList.toggle('active-stop', l.stopIndex === idx));
+}
+
+// =========================================================================
+// 8. TOUR MODE, LOVE PULSE BURST & POSTER EXPORT
+// =========================================================================
+function stopTour() {
+  state.tourRunning = false;
+  clearInterval(state.tourTimer);
+  state.tourTimer = null;
+  const btn = document.getElementById('btn-tour');
+  btn.classList.remove('active');
+  btn.textContent = '▶ 漫游航线';
+  controls.autoRotate = state.autoSpin;
+}
+
+function toggleTour() {
+  if (state.tourRunning) {
+    stopTour();
+    showToast('已暂停航线漫游');
+    return;
+  }
+  if (state.mode === 'love') {
+    const cA = CITY_MAP.get(state.loveA);
+    const cB = CITY_MAP.get(state.loveB);
+    if (cA && cB) {
+      flyToPairMidpoint(cA, cB);
+      triggerLoveBurst();
+      showToast('正在俯瞰双城心动航线');
+    }
+    return;
+  }
+  if (state.stops.length === 0) return;
+  state.tourRunning = true;
+  controls.autoRotate = false;
+  const btn = document.getElementById('btn-tour');
+  btn.classList.add('active');
+  btn.textContent = '❚❚ 停止漫游';
+
+  let step = 0;
+  focusStop(step);
+  state.tourTimer = setInterval(() => {
+    step = (step + 1) % state.stops.length;
+    focusStop(step);
+  }, 2900);
+}
+
+function triggerLoveBurst() {
+  const cA = CITY_MAP.get(state.loveA);
+  const cB = CITY_MAP.get(state.loveB);
+  if (!cA || !cB || cA.id === cB.id) return;
+  const curve = createGeodesicCurve(cA, cB, 1.18);
+  const apex = curve.getPoint(0.5);
+  const up = apex.clone().normalize();
+  const origin = apex.clone().add(up.clone().multiplyScalar(0.52));
+
+  const count = 90;
+  const pos = new Float32Array(count * 3);
+  const vel = [];
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = origin.x; pos[i * 3 + 1] = origin.y; pos[i * 3 + 2] = origin.z;
+    const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    vel.push(dir.multiplyScalar(0.8 + Math.random() * 1.9));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color: 0xffa6cb, size: 0.12, transparent: true, opacity: 1.0,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const pts = new THREE.Points(geo, mat);
+  routeGroup.add(pts);
+  loveBurstParticles.push({ pts, vel, life: 0, maxLife: 1.6 });
+}
+
+let lastPosterDataUrl = '';
+function generatePoster() {
+  // Ensure fresh WebGL frame right before capture
+  composer.render();
+  const glCanvas = renderer.domElement;
+
+  const PW = 1080, PH = 1440;
+  const pc = document.createElement('canvas');
+  pc.width = PW; pc.height = PH;
+  const ctx = pc.getContext('2d');
+
+  // Deep starry midnight poster backdrop
+  const bg = ctx.createRadialGradient(PW * 0.5, PH * 0.44, 60, PW * 0.5, PH * 0.5, PH * 0.72);
+  bg.addColorStop(0, '#0c1c3b');
+  bg.addColorStop(0.55, '#050b1a');
+  bg.addColorStop(1, '#02040a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, PW, PH);
+
+  // Draw square center-cropped WebGL globe into poster
+  const srcSize = Math.min(glCanvas.width, glCanvas.height);
+  const sx = (glCanvas.width - srcSize) / 2;
+  const sy = (glCanvas.height - srcSize) / 2;
+  ctx.drawImage(glCanvas, sx, sy, srcSize, srcSize, 60, 210, 960, 960);
+
+  // Subtle vignette mask over edges of captured square
+  const mask = ctx.createRadialGradient(PW / 2, 690, 340, PW / 2, 690, 520);
+  mask.addColorStop(0, 'rgba(5,11,26,0)');
+  mask.addColorStop(1, 'rgba(3,7,18,0.92)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(40, 190, 1000, 1000);
+
+  // Gold museum frame border
+  ctx.strokeStyle = 'rgba(246, 206, 128, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 36, PW - 72, PH - 72);
+  ctx.strokeStyle = 'rgba(92, 225, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(48, 48, PW - 96, PH - 96);
+
+  // Header typography
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.mode === 'love' ? '#ff9ac4' : '#6ce5ff';
+  ctx.font = '600 22px Cinzel, serif';
+  ctx.fillText(state.mode === 'love' ? 'LONG DISTANCE ORBITAL ARC · 2026' : '2026 ANNUAL ORBITAL FLIGHT LOG', PW / 2, 108);
+
+  ctx.fillStyle = '#fff5dc';
+  ctx.font = '600 50px "Noto Serif SC", serif';
+  ctx.fillText(state.mode === 'love' ? '跨越山海 · 异地双城星轨' : '2026 我的年度旅行足迹', PW / 2, 174);
+
+  // Bottom Stats Footer
+  if (state.mode === 'travel') {
+    const totalKm = Math.round(getTotalMileageKm());
+    const uniqueCount = new Set(state.stops.map(s => s.cityId)).size;
+    const loops = (totalKm / 40075).toFixed(2);
+    const names = state.stops.map(s => CITY_MAP.get(s.cityId)?.name).filter(Boolean).join('  →  ');
+
+    ctx.fillStyle = 'rgba(255, 240, 205, 0.9)';
+    ctx.font = '500 26px "Noto Serif SC", sans-serif';
+    ctx.fillText(names.length > 36 ? names.slice(0, 35) + '…' : names, PW / 2, 1188);
+
+    // 3 Metric columns
+    const cols = [
+      { v: `${uniqueCount} 座`, l: '点亮世界城市' },
+      { v: `${totalKm.toLocaleString()} km`, l: '累计飞行里程' },
+      { v: `${loops} 圈`, l: '相当于绕行地球' }
+    ];
+    cols.forEach((col, i) => {
+      const cx = 230 + i * 310;
+      ctx.fillStyle = '#f6ce80';
+      ctx.font = '700 40px Inter, sans-serif';
+      ctx.fillText(col.v, cx, 1272);
+      ctx.fillStyle = 'rgba(205, 228, 255, 0.72)';
+      ctx.font = '400 20px "Noto Serif SC", sans-serif';
+      ctx.fillText(col.l, cx, 1308);
+    });
+  } else {
+    const cA = CITY_MAP.get(state.loveA);
+    const cB = CITY_MAP.get(state.loveB);
+    const km = Math.round(haversineKm(cA, cB));
+    ctx.fillStyle = '#ffd5e7';
+    ctx.font = '600 42px "Noto Serif SC", serif';
+    ctx.fillText(`${cA.name}   ♥   ${cB.name}`, PW / 2, 1205);
+
+    ctx.fillStyle = '#f6ce80';
+    ctx.font = '700 48px Inter, sans-serif';
+    ctx.fillText(`${km.toLocaleString()} km`, PW / 2, 1278);
+
+    ctx.fillStyle = 'rgba(235, 215, 230, 0.85)';
+    ctx.font = '400 24px "Noto Serif SC", serif';
+    ctx.fillText(state.loveQuote || '跨越山海去见你', PW / 2, 1326);
+  }
+
+  ctx.fillStyle = 'rgba(140, 195, 240, 0.5)';
+  ctx.font = '400 17px Cinzel, serif';
+  ctx.fillText('TRAVEL GLOBE 2026 · STARLIGHT EDITION', PW / 2, 1378);
+
+  lastPosterDataUrl = pc.toDataURL('image/png');
+  document.getElementById('poster-preview').src = lastPosterDataUrl;
+  document.getElementById('poster-modal').classList.add('open');
+}
+
+// =========================================================================
+// 9. UI BINDINGS & DROPDOWN INITIALIZATION
+// =========================================================================
+function populateSelects() {
+  const optionsHtml = CITIES.map(c =>
+    `<option value="${c.id}">${c.name} · ${c.region}</option>`
+  ).join('');
+  document.getElementById('select-city').innerHTML = optionsHtml;
+  document.getElementById('select-city').value = 'kyoto' in CITY_MAP ? 'kyoto' : 'zurich';
+
+  document.getElementById('select-love-a').innerHTML = optionsHtml;
+  document.getElementById('select-love-b').innerHTML = optionsHtml;
+  document.getElementById('select-love-a').value = state.loveA;
+  document.getElementById('select-love-b').value = state.loveB;
+  document.getElementById('input-love-quote').value = state.loveQuote;
+}
+populateSelects();
+
+function switchMode(newMode) {
+  stopTour();
+  state.mode = newMode;
+  const isLove = newMode === 'love';
+
+  document.getElementById('tab-travel').classList.toggle('active', !isLove);
+  const loveTab = document.getElementById('tab-love');
+  loveTab.classList.toggle('active', isLove);
+  loveTab.classList.toggle('love-tab', isLove);
+
+  document.getElementById('travel-telemetry').style.display = isLove ? 'none' : 'block';
+  document.getElementById('love-telemetry').style.display = isLove ? 'block' : 'none';
+  document.getElementById('travel-panel-wrap').style.display = isLove ? 'none' : 'flex';
+  document.getElementById('love-panel-wrap').style.display = isLove ? 'flex' : 'none';
+
+  document.getElementById('panel-title').textContent = isLove ? '❤ 异地双城心动航线' : '✈ 我的 2026 航线清单';
+  document.getElementById('panel-sub-count').textContent = isLove ? '双城' : `${state.stops.length} 站`;
+
+  rebuildGlobeRoutes();
+  if (isLove) {
+    const cA = CITY_MAP.get(state.loveA);
+    const cB = CITY_MAP.get(state.loveB);
+    if (cA && cB) flyToPairMidpoint(cA, cB);
+  } else if (state.stops.length > 0) {
+    const first = CITY_MAP.get(state.stops[0].cityId);
+    if (first) flyToLatLng(first.lat, first.lng, 18.0);
+  }
+}
+
+document.getElementById('tab-travel').addEventListener('click', () => switchMode('travel'));
+document.getElementById('tab-love').addEventListener('click', () => switchMode('love'));
+
+document.querySelectorAll('.preset-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopTour();
+    const key = btn.dataset.preset;
+    document.querySelectorAll('.preset-chip').forEach(b => b.classList.toggle('active', b === btn));
+    state.preset = key;
+    state.stops = JSON.parse(JSON.stringify(PRESETS[key]));
+    state.activeStopIdx = -1;
+    saveState();
+    rebuildGlobeRoutes();
+    const first = CITY_MAP.get(state.stops[0].cityId);
+    if (first) flyToLatLng(first.lat, first.lng, 17.8);
+    showToast(`已切换「${btn.textContent}」航线预设`);
+  });
+});
+
+document.getElementById('btn-add-city').addEventListener('click', () => {
+  const cityId = document.getElementById('select-city').value;
+  const dateVal = document.getElementById('input-date').value.trim() || '2026';
+  const noteVal = document.getElementById('input-note').value.trim();
+  const city = CITY_MAP.get(cityId);
+  if (!city) return;
+
+  state.stops.push({
+    cityId,
+    date: dateVal,
+    note: noteVal || `2026 点亮 ${city.name} 的璀璨星光`
+  });
+  document.getElementById('input-note').value = '';
+  saveState();
+  rebuildGlobeRoutes();
+  focusStop(state.stops.length - 1);
+  showToast(`✦ 已点亮新足迹：${city.name}`);
+});
+
+document.getElementById('select-love-a').addEventListener('change', (e) => {
+  state.loveA = e.target.value;
+  saveState();
+  rebuildGlobeRoutes();
+  flyToPairMidpoint(CITY_MAP.get(state.loveA), CITY_MAP.get(state.loveB));
+});
+document.getElementById('select-love-b').addEventListener('change', (e) => {
+  state.loveB = e.target.value;
+  saveState();
+  rebuildGlobeRoutes();
+  flyToPairMidpoint(CITY_MAP.get(state.loveA), CITY_MAP.get(state.loveB));
+});
+document.getElementById('input-love-quote').addEventListener('input', (e) => {
+  state.loveQuote = e.target.value;
+  saveState();
+  if (state.mode === 'love') {
+    document.getElementById('caption-main').textContent = state.loveQuote || '跨越山海去见你 · 2026';
+  }
+});
+document.getElementById('btn-love-pulse').addEventListener('click', () => {
+  triggerLoveBurst();
+  flyToPairMidpoint(CITY_MAP.get(state.loveA), CITY_MAP.get(state.loveB));
+  showToast('♥ 已沿双城星轨发射心动星光束');
+});
+
+document.getElementById('btn-tour').addEventListener('click', toggleTour);
+document.getElementById('btn-poster').addEventListener('click', generatePoster);
+document.getElementById('btn-close-modal').addEventListener('click', () => {
+  document.getElementById('poster-modal').classList.remove('open');
+});
+document.getElementById('poster-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'poster-modal') e.target.classList.remove('open');
+});
+document.getElementById('btn-download-poster').addEventListener('click', () => {
+  if (!lastPosterDataUrl) return;
+  const a = document.createElement('a');
+  a.href = lastPosterDataUrl;
+  a.download = state.mode === 'love' ? '2026-long-distance-globe.png' : '2026-travel-globe-poster.png';
+  a.click();
+  showToast('✦ 高清海报已开始下载');
+});
+
+document.getElementById('btn-spin').addEventListener('click', (e) => {
+  state.autoSpin = !state.autoSpin;
+  if (!state.tourRunning) controls.autoRotate = state.autoSpin;
+  e.currentTarget.classList.toggle('active', state.autoSpin);
+});
+
+const sidePanel = document.getElementById('side-panel');
+document.getElementById('btn-panel').addEventListener('click', () => {
+  sidePanel.classList.toggle('collapsed');
+});
+
+function toggleCleanMode() {
+  document.body.classList.toggle('clean-mode');
+}
+document.getElementById('btn-clean').addEventListener('click', toggleCleanMode);
+document.getElementById('btn-exit-clean').addEventListener('click', toggleCleanMode);
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'h' || e.key === 'H') toggleCleanMode();
+});
+
+// Cancel fly animation when user manually drags
+controls.addEventListener('start', () => { camAnim = null; });
+
+// Build initial routes
+rebuildGlobeRoutes();
+
+// =========================================================================
+// 10. ANIMATION & LABEL PROJECTION LOOP
+// =========================================================================
+const clock = new THREE.Clock();
+const projVec = new THREE.Vector3();
+const camToCity = new THREE.Vector3();
+
+function updateCityLabels() {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const placed = [];
+
+  for (const item of activeLabels) {
+    // Check if on front hemisphere facing camera
+    camToCity.copy(camera.position).sub(item.pos3D).normalize();
+    const facing = item.surfaceNormal.dot(camToCity);
+
+    if (facing < 0.14) {
+      item.el.style.opacity = '0';
+      item.el.style.pointerEvents = 'none';
+      continue;
+    }
+
+    projVec.copy(item.pos3D).project(camera);
+    if (projVec.z > 1) {
+      item.el.style.opacity = '0';
+      item.el.style.pointerEvents = 'none';
+      continue;
+    }
+
+    const sx = (projVec.x * 0.5 + 0.5) * W;
+    const sy = (-projVec.y * 0.5 + 0.5) * H;
+
+    // Avoid placing floating labels behind the open right drawer
+    const drawerOpen = !sidePanel.classList.contains('collapsed') && !document.body.classList.contains('clean-mode');
+    if (drawerOpen && sx > W - 310) {
+      item.el.style.opacity = '0';
+      item.el.style.pointerEvents = 'none';
+      continue;
+    }
+
+    // Avoid overlapping labels if two cities are close on screen
+    let crowded = false;
+    for (const p of placed) {
+      if (Math.abs(p.x - sx) < 82 && Math.abs(p.y - sy) < 28) {
+        crowded = true;
+        break;
+      }
+    }
+
+    if (crowded && state.activeStopIdx !== item.stopIndex) {
+      item.el.style.opacity = '0';
+      item.el.style.pointerEvents = 'none';
+      continue;
+    }
+
+    placed.push({ x: sx, y: sy });
+    const alpha = THREE.MathUtils.smoothstep(facing, 0.14, 0.36);
+    item.el.style.opacity = String(alpha.toFixed(3));
+    item.el.style.pointerEvents = alpha > 0.35 ? 'auto' : 'none';
+    item.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy - 8).toFixed(1)}px, 0) translate(-50%, -100%)`;
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  starMat.uniforms.uTime.value = elapsed;
+  cloudMesh.rotation.y += dt * 0.016;
+  astrolabeGroup.rotation.y -= dt * 0.04;
+
+  // Smooth fly-to interpolation
+  if (camAnim) {
+    const t = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+    const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const curDir = camAnim.startDir.clone().lerp(camAnim.targetDir, ease).normalize();
+    const curDist = THREE.MathUtils.lerp(camAnim.startDist, camAnim.targetDist, ease);
+    camera.position.copy(curDir.multiplyScalar(curDist));
+    camera.lookAt(0, 0, 0);
+    if (t >= 1) camAnim = null;
+  }
+
+  // Animate surface pulse rings
+  for (const p of animatedPulses) {
+    const cyc = (elapsed * 0.72 + p.phase) % 1;
+    const scale = 0.85 + cyc * 1.9;
+    p.mesh.scale.set(scale, scale, 1);
+    p.mesh.material.opacity = (1 - cyc) * 0.85;
+  }
+
+  // Animate flying comets along flight arcs
+  for (const c of animatedComets) {
+    let prog = (elapsed * c.speed + c.offset) % 1;
+    if (c.reverse) prog = 1 - prog;
+    const headPt = c.curve.getPoint(prog);
+    c.head.position.copy(headPt);
+
+    const posAttr = c.tailLine.geometry.attributes.position;
+    for (let i = 0; i < c.tailLen; i++) {
+      const lag = (i / (c.tailLen - 1)) * 0.14;
+      const tp = c.reverse
+        ? Math.min(1, prog + lag)
+        : Math.max(0, prog - lag);
+      const pt = c.curve.getPoint(tp);
+      posAttr.setXYZ(i, pt.x, pt.y, pt.z);
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  // Animate 3D Love Heart
+  if (loveHeartObj) {
+    loveHeartObj.lookAt(camera.position);
+    const beat = 1 + Math.sin(elapsed * 3.4) * 0.08 + Math.sin(elapsed * 6.8) * 0.03;
+    loveHeartObj.scale.setScalar(beat);
+  }
+
+  // Animate Love Burst particles
+  for (let i = loveBurstParticles.length - 1; i >= 0; i--) {
+    const b = loveBurstParticles[i];
+    b.life += dt;
+    const arr = b.pts.geometry.attributes.position.array;
+    for (let k = 0; k < b.vel.length; k++) {
+      arr[k * 3]     += b.vel[k].x * dt;
+      arr[k * 3 + 1] += b.vel[k].y * dt;
+      arr[k * 3 + 2] += b.vel[k].z * dt;
+      b.vel[k].multiplyScalar(0.96);
+    }
+    b.pts.geometry.attributes.position.needsUpdate = true;
+    b.pts.material.opacity = Math.max(0, 1 - b.life / b.maxLife);
+    if (b.life >= b.maxLife) {
+      routeGroup.remove(b.pts);
+      b.pts.geometry.dispose();
+      b.pts.material.dispose();
+      loveBurstParticles.splice(i, 1);
+    }
+  }
+
+  controls.update();
+  updateCityLabels();
+  composer.render();
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.resolution.set(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
